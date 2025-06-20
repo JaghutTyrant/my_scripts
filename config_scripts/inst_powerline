@@ -179,12 +179,12 @@ update_bashrc(){
 	# grep -ie powerline-daemon "${SHELLCONFIG}"  &> /dev/null
 	# if [ ! $? -eq 0 ];then
 	if grep --quiet -ie "powerline-daemon" "${SHELLCONFIG}";then
+		echo "Config line alredy there"
+	else
 		if $LOCALINSTALL;then
 			add_localdir		
 		fi
 		echo "$powerl_config" >> "${SHELLCONFIG}" 
-	else
-		echo "Config line alredy there"
 	fi
 }
 
