@@ -1,8 +1,8 @@
 #!/bin/bash
 
 ROOT_DIR="$(readlink -f $1)"
-LOG_FILE="extraction_failures.log"
-TMP_LOG="tmp_extract_error.log"
+LOG_FILE="/tmp/extraction_failures.log"
+TMP_LOG="/tmp/tmp_extract_error.log"
 
 # Clean up old logs
 > "$LOG_FILE"
@@ -90,7 +90,9 @@ export TMP_LOG
 find "$ROOT_DIR" -type f \( -iname "*.zip" -o -iname "*.rar" -o -iname "*.7z" \) ! -lname '*' -print0 | \
     while IFS= read -r -d '' archive; do
         extract_archive "$archive"
-    done
+    done \
+    && mv "$LOG_FILE" "$ROOT_DIR/extraction_failures.log"
+
 
 # Clean up
 rm -f "$TMP_LOG"
