@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+
+LOG_FILE="/tmp/rarpart_indv.log"
+LOG_WHOLE="/tmp/rarpart_complete.log"
+LOG_PERM="./rarpart_complete.txt"
+
+# Assumes all actions will be performed in the 
+# current directory.
+
+find . -type f -name '*.part1.rar' |\
+    while read -r a;do
+        # echo "$a"
+        dir="${a%.part1.*}"
+        mkdir "$dir"
+        unrar -o- x -inul "$a" "$dir" 2>"$LOG_FILE"
+
+        if [[ $? -eq 0 ]];then
+            echo "Success $a"
+        else
+            echo "Failed $a"
+            error="$(<$LOG_FILE)"
+            echo "Failed $a because of: $error" >> "$LOG_WHOLE"
+        fi
+    done
+    mv "$LOG_WHOLE" "LOG_PERM"
