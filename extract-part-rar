@@ -10,17 +10,21 @@ LOG_PERM="./rarpart_complete.txt"
 
 find . -type f -name '*.part1.rar' |\
     while read -r a;do
-        # echo "$a"
         dir="${a%.part1.*}"
         mkdir "$dir"
         unrar -o- x -inul "$a" "$dir" 2>"$LOG_FILE"
 
         if [[ $? -eq 0 ]];then
+            base="$dir"
             echo "Success $a"
+            rm "${base}.part"* && echo "Deleted archives:" "$base".part*
         else
             echo "Failed $a"
             error="$(<$LOG_FILE)"
             echo "Failed $a because of: $error" >> "$LOG_WHOLE"
         fi
     done
-    mv "$LOG_WHOLE" "LOG_PERM"
+
+if [[ -f $LOG_WHOLE ]];then
+    mv "$LOG_WHOLE" "$LOG_PERM"
+fi
