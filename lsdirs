@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+
+ROOT_DIR="."
+ABSOLUTE=true
+
+if [[ -n $1 ]];then
+    ROOT_DIR="$1"
+fi
+
+if $ABSOLUTE;then
+    echo "Absolute path mode (default)"
+    ROOT_DIR="$(readlink -f $ROOT_DIR)"
+fi
+
+# while getopts "" opt;do
+#     case $opt in
+#         a) ABSOLUTE=true;
+#     esac 
+# done
+
+ls --color=never  "$ROOT_DIR" |\
+    while read -r e;do
+        entry_path="$ROOT_DIR/$e"
+        printf "%s" "$entry_path"
+        [[ -d "$entry_path" ]] && printf "is a directory\n"
+        [[ ! $? -eq 0 ]] && echo ""
+    done
+        
