@@ -11,35 +11,36 @@ TMP_LOG="/tmp/tmp_extract_error.log"
 
 is_protected() {
     local file="$1"
-
-    if is_7z_protected "$file";then
-        case "$file" in
-            *.zip)
-                is_zip_protected "$file"
-                return
-                ;;
-            *.rar)
-                is_rar_protected "$file"
-                return
-                ;;
-            *.7z)
-                return 0
-                ;;
-            *)
-                echo "Unsupported file type: $file"
-                return 2
-                ;;
-        esac
-    else
-        return 1
-    fi
+    is_7z_protected "$file"
+    return
+    # if is_7z_protected "$file";then
+    #     case "$file" in
+    #         *.zip)
+    #             is_zip_protected "$file"
+    #             return
+    #             ;;
+    #         *.rar)
+    #             is_rar_protected "$file"
+    #             return
+    #             ;;
+    #         *.7z)
+    #             return 0
+    #             ;;
+    #         *)
+    #             echo "Unsupported file type: $file"
+    #             return 2
+    #             ;;
+    #     esac
+    # else
+    #     return 1
+    # fi
 }
 
 is_7z_protected() {
-    if 7z t -p"" "$file" >/dev/null 2>&1  | grep -qi "Wrong password"; then
-        return 1  # not password protected
+    if 7z t -p"" "$file" 2>&1  | grep -qi "Wrong password"; then
+        return 0  #  password protected or error
     else
-        return 0  # password protected or error
+        return 1  # not password protected
     fi
 }
 
