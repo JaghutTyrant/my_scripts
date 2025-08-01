@@ -8,7 +8,6 @@ if [[ -n $1 ]];then
 fi
 
 if $ABSOLUTE;then
-    echo "Absolute path mode (default)"
     ROOT_DIR="$(readlink -f $ROOT_DIR)"
 fi
 
@@ -21,8 +20,10 @@ fi
 ls --color=never  "$ROOT_DIR" |\
     while read -r e;do
         entry_path="$ROOT_DIR/$e"
-        printf "%s" "$entry_path"
-        [[ -d "$entry_path" ]] && printf "is a directory\n"
-        [[ ! $? -eq 0 ]] && echo ""
+        if [[ ( -d "$entry_path" )  && ! -h "$entry_path" ]];then
+            printf "%s\n" "$entry_path"
+        fi
     done
         
+## NOTE: Exploring this other option with tree
+# tree  -t -r -i -L 1 -d $ROOT_DIR
