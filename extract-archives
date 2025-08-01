@@ -11,46 +11,54 @@ TMP_LOG="/tmp/tmp_extract_error.log"
 
 is_protected() {
     local file="$1"
-    case "$file" in
-        *.zip)
-            if unzip -tqq "$file" >/dev/null 2>&1; then
-                return 1  # not password protected
-            else
-                return 0  # protected or error
-            fi
-            ;;
-        *.rar)
-            # unrar t prints "Encrypted" in case of password
-            if unrar t -inul "$file" 2>&1 | grep -qi "encrypted"; then
-                return 0  # protected
-            else
-                return 1  # not protected
-            fi
-            ;;
-        *.7z)
-            # This command will exit with code 2 if encrypted
-            if 7z t -p"" "$file" >/dev/null 2>&1; then
-                return 1  # not password protected
-            else
-                return 0  # password protected or error
-            fi
-            ;;
-        *)
-            echo "Unsupported file type: $file"
-            return 2
-            ;;
-    esac
+
+    if is_7z_protected "$file";then
+        case "$file" in
+            *.zip)
+                is_zip_protected "$file"
+                return
+                ;;
+            *.rar)
+                is_rar_protected "$file"
+                return
+                ;;
+            *.7z)
+                return 0
+                ;;
+            *)
+                echo "Unsupported file type: $file"
+                return 2
+                ;;
+        esac
+    else
+        return 1
+    fi
 }
 
-### Demo
-#for f in *.zip *.rar *.7z; do
-#    [[ ! -f "$f" ]] && continue  # Skip if no match
-#    if is_protected "$f"; then
-#        echo "$f is 🔐 password-protected"
-#    else
-#        echo "$f is ✅ NOT password-protected"
-#    fi
-#done
+is_7z_protected() {
+    if 7z t -p"" "$file" >/dev/null 2>&1  | grep -qi "Wrong password"; then
+        return 1  # not password protected
+    else
+        return 0  # password protected or error
+    fi
+}
+
+is_zip_protected() {
+    if unzip -tqq "$file" >/dev/null 2>&1; then
+        return 1
+    else
+        return 0
+    fi
+}
+
+is_rar_protected() {
+    if unrar t -inul "$file" 2>&1 | grep -qi "encrypted"; then
+        return 0
+    else
+        return 1
+    fi
+}
+
 
 
 # Helper: check if file is a regular file and not a symlink
@@ -69,6 +77,15 @@ log_error() {
 }
 
 # Function to extract archive
+
+extract_archive_general() {
+    local out_dir
+    local archive
+    out_dir="$1"
+    archive="$2"
+    7z x -aou -y -o"$out_dir" "$archive" > /dev/null 2> "$TMP_LOG"
+}
+
 extract_archive() {
     local archive="$1"
     local dir
@@ -82,37 +99,35 @@ extract_archive() {
     echo "Disk space before: $(df -h "$dir" | awk 'NR==2 {print $4}')"
 
     mkdir -p "$out_dir"
-    case "$archive" in
-        *.zip)
-            if is_protected "$archive";then
-                log_error "$archive" "File ${archive} is password-protected, skipping ..."
+
+    if is_protected "$archive";then
+        log_error "$archive" "File ${archive} is password-protected, skipping ..."
+        rm -rf "$out_dir"
+        return 1
+    fi
+
+    extract_archive_general "$out_dir" "$archive"
+
+    if [ ! $? -eq 0 ]; then
+        rm -rf "$out_dir"
+        mkdir -p "$out_dir"
+        case "$archive" in
+            *.zip)
+                unzip -n -q "$archive" -d "$out_dir" 2> "$TMP_LOG"
+                ;;
+            *.rar)
+                unrar x -o-  -inul "$archive" "$out_dir/" 2> "$TMP_LOG"
+                ;;
+            *.7z)
+                [[ 3 -eq 100 ]]
+                ;;
+            *)
+                log_error "$archive" "Unsupported file type"
                 rm -rf "$out_dir"
                 return
-            fi
-            unzip -n -q "$archive" -d "$out_dir" 2> "$TMP_LOG"
-            ;;
-        *.rar)
-            if is_protected "$archive";then
-                log_error "$archive" "File ${archive} is password-protected, skipping ..."
-                rm -rf "$out_dir"
-                return
-            fi
-            unrar x -o-  -inul "$archive" "$out_dir/" 2> "$TMP_LOG"
-            ;;
-        *.7z)
-            if is_protected "$archive";then
-                log_error "$archive" "File ${archive} is password-protected, skipping ..."
-                rm -rf "$out_dir"
-                return
-            fi
-            7z x -aou -y -o"$out_dir" "$archive" > /dev/null 2> "$TMP_LOG"
-            ;;
-        *)
-            log_error "$archive" "Unsupported file type"
-            rm -rf "$out_dir"
-            return
-            ;;
-    esac
+                ;;
+        esac
+    fi
 
     if [ $? -eq 0 ]; then
         echo "Success. Deleting archive: $archive"
