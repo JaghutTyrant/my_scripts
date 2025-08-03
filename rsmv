@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+## Preconfigured wrapper around rsync
+#
+
+SRC="${1%/*}"
+DST="$2"
+
+rsync --archive --info=progress2 --remove-source-files "$SRC" "$DST"
+
