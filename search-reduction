@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+
+# Script that searches for folders with big images
+# , preferably png files, these folders should be
+# registered as potential targets for either
+# the convert-pngs or reduce-jpgs scripts
+#
+# set -x
+
+ROOT_DIR="$(readlink -f .)"
+OUTPUT_TEMP="/tmp/reduction_$(basename $ROOT_DIR).txt"
+OUTPUT_PERM="$ROOT_DIR/reduction_candidates.txt"
+
+if [[ -d $OUTPUT_TEMP ]];then rm "$OUTPUT_TEMP";fi
+
+
+aggregate() {
+    echo -e "1K\n2M\n10G" \
+    | numfmt --from=iec \
+    | datamash min 1 max 1 mean 1 median 1
+
+    # Convert back to human-readable
+    numfmt --to=iec
+}
+
+
+
+
+test () {
+    find "$ROOT_DIR"  \ -type f -size '+1M' \( -iname '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) \
+        -printf '%h,%s\n' |\
+            awk -F',' 'BEGIN {sum_bytes=0;dir=""}{if (dir != "" && dir != $1){print sum_bytes " " dir;sum_bytes=0}; dir=$1;sum_bytes=sum_bytes+$2} END { print sum_bytes " " dir;sum_bytes=0 }' |\
+            sort -rn 
+}
+
+scrape_tree() {
+    find "$ROOT_DIR"  \
+        -type f -size '+1M' \( -iname '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) \
+        -printf '%h,%s\n'
+}
+
+aggregate_dir_files() {
+    local current_dir=""
+    local bytes_list=""
+    stats="datamash -t , count 1 mean 1"
+    while IFS=',' read -r dir bytes;do
+        if [[ "$current_dir" != "" &&  "$current_dir" != "$dir" ]];then
+            # echo "current_dir: $current_dir, bytes: $bytes, bytes_list:$bytes_list"
+            dirstats="$(echo -e $bytes_list | $stats)"
+            printf "%s,%s\n" "$current_dir" "$dirstats"
+            bytes_list=""
+        fi
+        current_dir=$dir
+        if [[ -z $bytes_list ]];then
+            bytes_list="$bytes"
+        else
+            bytes_list="$bytes_list\n$bytes"
+        fi
+        # echo "list: $bytes_list"
+    done
+
+    dirstats="$(echo -e $bytes_list | $stats )"
+    printf "%s,%s\n" "$current_dir" "$dirstats"
+}
+
+transform_to_human_readable () {
+    numfmt -d, --to=iec --field=3  \
+        | sort -hr -t, -k3 
+}
+
+store_in_tmp () {
+    tee $OUTPUT_TEMP 
+}
+
+move_to_perm () {
+    if [[ -f "$OUTPUT_TEMP" ]];then
+        mv "$OUTPUT_TEMP" "$OUTPUT_PERM"
+    fi
+}
+
+export scrape_tree
+export aggregate_dir_files
+
+
+main () {
+   scrape_tree \
+       |  aggregate_dir_files \
+       | transform_to_human_readable \
+       | store_in_tmp
+
+   move_to_perm
+}
+
+main

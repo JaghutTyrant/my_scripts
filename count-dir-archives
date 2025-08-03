@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+SOURCE="search-archives"
+OUTPUT_TMP="/tmp/counts_per_dir.txt"
+OUTPUT_PERM="./counts_per_dir.txt"
+
+while getopts "f:" opt;do
+    case $opt in
+        f) SOURCE="cat $OPTARG" ;;
+        \?) echo "Invalid option: -$OPTARG" >&2; usage ;;
+        :) echo "Option -$OPTARG requires an argument." >&2; usage ;;
+    esac
+done
+
+$SOURCE |\
+    while read -r f;do
+        dir="$(dirname "$(readlink -f "$f")")"
+        echo $dir
+    done |\
+        awk 'BEGIN {counter=0;dir=""}{if (dir != "" && dir != $0){print counter " " dir;counter=0}; dir=$0;counter=counter+1}' |\
+        sort -rn |\
+        tee "$OUTPUT_TMP"
+
+if [[ $? -eq 0 && -f "$OUTPUT_TMP" ]];then
+    mv "$OUTPUT_TMP" "$OUTPUT_PERM" 
+fi
