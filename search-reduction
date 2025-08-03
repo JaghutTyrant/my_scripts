@@ -64,7 +64,12 @@ aggregate_dir_files() {
 }
 
 transform_to_human_readable () {
-    numfmt -d, --to=iec --field=3  \
+    local field
+    field=3
+    if [[ $# -ne 0 ]];then
+        field=$1
+    fi
+    numfmt -d, --to=iec --field="$field"  \
         | sort -hr -t, -k3 
 }
 
@@ -80,13 +85,17 @@ move_to_perm () {
 
 export scrape_tree
 export aggregate_dir_files
-
+export transform_to_human_readable
 
 main () {
-   scrape_tree \
-       |  aggregate_dir_files \
-       | transform_to_human_readable \
-       | store_in_tmp
+   scrape_tree  \
+       | datamash -t , --sort --group=1  count 2 mean 2 sum 2 \
+       | transform_to_human_readable "3,4"
+
+   # scrape_tree \
+       # |  aggregate_dir_files \
+       # | transform_to_human_readable \
+       # | store_in_tmp
 
    move_to_perm
 }
