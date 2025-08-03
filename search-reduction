@@ -14,18 +14,6 @@ OUTPUT_PERM="$ROOT_DIR/reduction_candidates.txt"
 if [[ -d $OUTPUT_TEMP ]];then rm "$OUTPUT_TEMP";fi
 
 
-aggregate() {
-    echo -e "1K\n2M\n10G" \
-    | numfmt --from=iec \
-    | datamash min 1 max 1 mean 1 median 1
-
-    # Convert back to human-readable
-    numfmt --to=iec
-}
-
-
-
-
 test () {
     find "$ROOT_DIR"  \ -type f -size '+1M' \( -iname '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) \
         -printf '%h,%s\n' |\
@@ -69,8 +57,7 @@ transform_to_human_readable () {
     if [[ $# -ne 0 ]];then
         field=$1
     fi
-    numfmt -d, --to=iec --field="$field"  \
-        | sort -hr -t, -k3 
+    numfmt -d, --to=iec --field="$field"
 }
 
 store_in_tmp () {
@@ -90,7 +77,9 @@ export transform_to_human_readable
 main () {
    scrape_tree  \
        | datamash -t , --sort --group=1  count 2 mean 2 sum 2 \
-       | transform_to_human_readable "3,4"
+       | transform_to_human_readable "3,4" \
+       | sort -hr -t, -k4 \
+       | store_in_tmp
 
    # scrape_tree \
        # |  aggregate_dir_files \
