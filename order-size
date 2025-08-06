@@ -1,19 +1,12 @@
 #!/bin/bash
-#echo "$(ls --file-type)"  | xargs du -sh 2>/dev/null | sort --reverse --human-numeric-sort 
-#ls --file-type  | head --lines=20  | xargs  --delimiter='\n' du -sh  #| sort --reverse --human-numeric-sort 
-#ls --file-type    | xargs  --delimiter='\n' du -sh  #| sort --reverse --human-numeric-sort 
 
-## items="$(ls --all --file-type)" ### TODO: Exclude . and .. from report. 
-items="$(ls --almost-all --file-type)" ### TODO: Exclude . and .. from report. 
-measured_items=""
-while read -r item; do
-    #measured_items="$(echo "$measured_items")$(du --summarize --human-readable "$item")"
-    measured_items=$(cat <<-__EOF__
-$measured_items
-$(du  --summarize --human-readable "$item" 2>/dev/null)
-__EOF__
-)
-done <<< "$items"
+ROOT_DIR="."
+if [[ -n $1 ]];then
+    ROOT_DIR="$1"
+fi
 
-#echo "$measured_items"
-echo "$measured_items" | sort --reverse --human-numeric-sort
+get_summarized_sizes(){
+    du -sh "$ROOT_DIR"/*
+}
+
+get_summarized_sizes  | sort --reverse --human-numeric-sort

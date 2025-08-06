@@ -2,8 +2,12 @@
 ## Preconfigured wrapper around rsync
 #
 
-SRC="${1%/*}"
+#SRC="$1"
+SRC="${1%/}"
 DST="$2"
 
+
+echo "Moving src: $SRC"
+printf "\nMoving %s into %s\n" "$SRC" "$DST"
 rsync --archive --info=progress2 --remove-source-files "$SRC" "$DST"
 
