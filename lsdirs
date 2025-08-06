@@ -17,18 +17,19 @@ fi
 #     esac 
 # done
 
-find "$ROOT_DIR" -maxdepth 1 -type d | grep -E -v '^(\.|\.\.)$'
+get_dir_list () {
+    find "$ROOT_DIR" -maxdepth 1 -type d \
+        | grep -E -v '^(\.|\.\.)$' \
+        | grep -E -v ^"$ROOT_DIR"$ # Remove self-reference to root dir
+}
 
-## ls --color=never  "$ROOT_DIR" |\
-##     while read -r e;do
-##         entry_path="$ROOT_DIR/$e"
-##         if [[ ( -d "$entry_path" )  && ! -h "$entry_path" ]];then
-##             printf "%s\n" "$entry_path"
-##         fi
-##     done
+main() {
+    get_dir_list
+}
+
+export get_dir_list
+
+main
         
 ## NOTE: Exploring this other option with tree
 # tree  -t -r -i -L 1 -d $ROOT_DIR
-## NOTE: This options seems more promising than the tree-based one
-## Just have to make it ignore symlinks if it does not do it  by default
-# find . -maxdepth 1 -type d | grep -E -v '^(\.|\.\.)$'
