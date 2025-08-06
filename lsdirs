@@ -17,13 +17,15 @@ fi
 #     esac 
 # done
 
-ls --color=never  "$ROOT_DIR" |\
-    while read -r e;do
-        entry_path="$ROOT_DIR/$e"
-        if [[ ( -d "$entry_path" )  && ! -h "$entry_path" ]];then
-            printf "%s\n" "$entry_path"
-        fi
-    done
+find "$ROOT_DIR" -maxdepth 1 -type d | grep -E -v '^(\.|\.\.)$'
+
+## ls --color=never  "$ROOT_DIR" |\
+##     while read -r e;do
+##         entry_path="$ROOT_DIR/$e"
+##         if [[ ( -d "$entry_path" )  && ! -h "$entry_path" ]];then
+##             printf "%s\n" "$entry_path"
+##         fi
+##     done
         
 ## NOTE: Exploring this other option with tree
 # tree  -t -r -i -L 1 -d $ROOT_DIR
