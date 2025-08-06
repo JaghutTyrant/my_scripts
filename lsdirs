@@ -27,3 +27,6 @@ ls --color=never  "$ROOT_DIR" |\
         
 ## NOTE: Exploring this other option with tree
 # tree  -t -r -i -L 1 -d $ROOT_DIR
+## NOTE: This options seems more promising than the tree-based one
+## Just have to make it ignore symlinks if it does not do it  by default
+# find . -maxdepth 1 -type d | grep -E -v '^(\.|\.\.)$'
