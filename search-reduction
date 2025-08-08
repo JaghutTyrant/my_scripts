@@ -178,7 +178,7 @@ export transform_to_human_readable
 main () {
    find_pngs  \
        | approval_filter "png" \
-       | datamash --sort --group=1  count 2 mean 2 sum 2 \
+       | datamash --field-separator="$FSEP" --sort --group=1  count 2 mean 2 sum 2 \
        | transform_to_human_readable "3,4" \
        | sort -hr -t"$FSEP" -k4 \
        | store_in_tmp
