@@ -5,29 +5,22 @@
 # registered as potential targets for either
 # the convert-pngs or reduce-jpgs scripts
 #
-set -ex
-FSEP="\t"
+#set -ex
+FSEP=$'\t'
 
 ROOT_DIR="$(readlink -f .)"
 OUTPUT_TEMP="/tmp/reduction_$(basename $ROOT_DIR).txt"
 OUTPUT_PERM="$ROOT_DIR/reduction_candidates.txt"
 
-if [[ -d $OUTPUT_TEMP ]];then rm "$OUTPUT_TEMP";fi
+if [[ -f $OUTPUT_TEMP ]];then rm "$OUTPUT_TEMP";fi
 
-
-test () {
-    find "$ROOT_DIR"  \ -type f -size '+1M' \( -iname '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) \
-        -printf '%h,%s\n' |\
-            awk -F',' 'BEGIN {sum_bytes=0;dir=""}{if (dir != "" && dir != $1){print sum_bytes " " dir;sum_bytes=0}; dir=$1;sum_bytes=sum_bytes+$2} END { print sum_bytes " " dir;sum_bytes=0 }' |\
-            sort -rn 
-}
 
 count_subdirs(){
     # NOTE: Keeping this as an example of the use of mindepth
     # a.k.a: -mindepth 1 omits the starting directory ($path) from results.
     local path="$1"
     [[ ! -d "$path" ]] && { echo "0"; return; }
-    return $(find "$path" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    find "$path" -mindepth 1 -maxdepth 1 -type d | wc -l
 }
 
 count_subdirs_v2() {
@@ -40,7 +33,7 @@ count_subdirs_v2() {
     echo "${#subdirs[@]}"
 }
 
-is_path_a_leaft(){
+is_path_a_leaf(){
     local path
     local dir_count
     if [[ $# -eq 0 ]];then
@@ -83,9 +76,9 @@ dir_only_has() {
 approval_test(){
     local path
     local pattern
-    path=$1
-    pattern=$2
-    if is_path_a_leaft "$path" && \
+    path="$1"
+    pattern="$2"
+    if is_path_a_leaf "$path" && \
         dir_only_has "$path" "$pattern";then
         return 0
     fi
@@ -96,44 +89,21 @@ approval_test(){
 find_pngs() {
     find "$ROOT_DIR"  \
         -type f -size '+1M' \( -iname '*.png'  \) \
-        -printf '%h,%s\n'
+        -printf '%h'"$FSEP"'%s\n'
 }
 
 find_jpgs() {
     find "$ROOT_DIR"  \
         -type f -size '+1M' \( -name '*.jpg' -o -name '*.jpeg' \) \
-        -printf '%h,%s\n'
+        -printf '%h'"$FSEP"'%s\n'
 }
 
 find_all_images() {
     find "$ROOT_DIR"  \
         -type f -size '+1M' \( -iname '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) \
-        -printf '%h,%s\n'
+        -printf '%h'"$FSEP"'%s\n'
 }
 
-aggregate_dir_files() {
-    local current_dir=""
-    local bytes_list=""
-    stats="datamash -t , count 1 mean 1"
-    while IFS=',' read -r dir bytes;do
-        if [[ "$current_dir" != "" &&  "$current_dir" != "$dir" ]];then
-            # echo "current_dir: $current_dir, bytes: $bytes, bytes_list:$bytes_list"
-            dirstats="$(echo -e $bytes_list | $stats)"
-            printf "%s,%s\n" "$current_dir" "$dirstats"
-            bytes_list=""
-        fi
-        current_dir=$dir
-        if [[ -z $bytes_list ]];then
-            bytes_list="$bytes"
-        else
-            bytes_list="$bytes_list\n$bytes"
-        fi
-        # echo "list: $bytes_list"
-    done
-
-    dirstats="$(echo -e $bytes_list | $stats )"
-    printf "%s,%s\n" "$current_dir" "$dirstats"
-}
 
 transform_to_human_readable () {
     local field
@@ -141,11 +111,11 @@ transform_to_human_readable () {
     if [[ $# -ne 0 ]];then
         field=$1
     fi
-    numfmt -d, --to=iec --field="$field"
+    numfmt -d"$FSEP" --to=iec --field="$field"
 }
 
 store_in_tmp () {
-    tee $OUTPUT_TEMP 
+    tee "$OUTPUT_TEMP"
 }
 
 move_to_perm () {
@@ -183,8 +153,9 @@ approval_filter() {
         # skip blank lines
         [[ -z "${line//[[:space:]]/}" ]] && continue
 
-        # split off the directory (everything before first comma)
-        dir="${line%%,*}"
+        # split off the directory (everything before first FSEP)
+        dir="${line%%"${FSEP}"*}"
+        # echo "[DEBUG] approval_filter: dir=$dir"
 
         # if we've already marked it disapproved, skip
         [[ -n "${disapproved[$dir]:-}" ]] && continue
@@ -207,9 +178,9 @@ export transform_to_human_readable
 main () {
    find_pngs  \
        | approval_filter "png" \
-       | datamash -t , --sort --group=1  count 2 mean 2 sum 2 \
+       | datamash --sort --group=1  count 2 mean 2 sum 2 \
        | transform_to_human_readable "3,4" \
-       | sort -hr -t, -k4 \
+       | sort -hr -t"$FSEP" -k4 \
        | store_in_tmp
 
 
