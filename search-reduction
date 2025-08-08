@@ -5,7 +5,8 @@
 # registered as potential targets for either
 # the convert-pngs or reduce-jpgs scripts
 #
-# set -x
+set -ex
+FSEP="\t"
 
 ROOT_DIR="$(readlink -f .)"
 OUTPUT_TEMP="/tmp/reduction_$(basename $ROOT_DIR).txt"
@@ -21,7 +22,90 @@ test () {
             sort -rn 
 }
 
-scrape_tree() {
+count_subdirs(){
+    # NOTE: Keeping this as an example of the use of mindepth
+    # a.k.a: -mindepth 1 omits the starting directory ($path) from results.
+    local path="$1"
+    [[ ! -d "$path" ]] && { echo "0"; return; }
+    return $(find "$path" -mindepth 1 -maxdepth 1 -type d | wc -l)
+}
+
+count_subdirs_v2() {
+    local path="$1"
+    [[ ! -d "$path" ]] && { echo "0"; return; }
+    # enable nullglob so no-match ⇒ empty array
+    shopt -s nullglob
+    local subdirs=( "$path"/*/ )
+    shopt -u nullglob
+    echo "${#subdirs[@]}"
+}
+
+is_path_a_leaft(){
+    local path
+    local dir_count
+    if [[ $# -eq 0 ]];then
+        echo "is_path_a_leaft needs a path as argument"
+        return 3
+    fi
+
+    path="$1"
+
+    if [[ ! -d "$path" ]];then
+        printf "is_path_a_leaft: The path provided is not a directory\n\t%s\n" "$path"
+        return 2 
+    fi
+
+    dir_count=$(count_subdirs "$path")
+
+    if [[ $dir_count -eq 0  ]];then
+        return 0
+    fi
+
+    return 1
+}
+
+dir_only_has() {
+    local path
+    local pattern
+
+    path="$1"
+    pattern="$2"
+
+    # find "$path" ! -iname "*$pattern" 
+    ls --color=never "$path" \
+        | grep -v -q -E "${pattern}"$
+    if [[ $? -eq 0 ]];then
+        return 1
+    fi
+    return 0 
+}
+
+approval_test(){
+    local path
+    local pattern
+    path=$1
+    pattern=$2
+    if is_path_a_leaft "$path" && \
+        dir_only_has "$path" "$pattern";then
+        return 0
+    fi
+
+    return 1
+}
+
+find_pngs() {
+    find "$ROOT_DIR"  \
+        -type f -size '+1M' \( -iname '*.png'  \) \
+        -printf '%h,%s\n'
+}
+
+find_jpgs() {
+    find "$ROOT_DIR"  \
+        -type f -size '+1M' \( -name '*.jpg' -o -name '*.jpeg' \) \
+        -printf '%h,%s\n'
+}
+
+find_all_images() {
     find "$ROOT_DIR"  \
         -type f -size '+1M' \( -iname '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) \
         -printf '%h,%s\n'
@@ -70,21 +154,64 @@ move_to_perm () {
     fi
 }
 
-export scrape_tree
+# approval_filter(){
+#     # Store paths proven to be non-leafts inside
+#     # 'nonleafts' in order not to recheck again.
+#     local pattern
+#     pattern=$1
+#     disapproved=
+#     while read -r e;do
+#         dir=$(echo "$e" | cut -d, -f1)
+#         # TODO: If nonleafs is not empty, test whether
+#         # dir is already in there, if it is continue to the next entry
+#         if approval_test "$dir" "$pattern";then
+#             echo "$e"
+#             continue
+#         fi 
+#         # TODO: Somehow add the dir to disapproved
+#     done
+# }
+approval_filter() {
+    local pattern=$1
+    local line dir
+
+    # requires Bash ≥4 for associative arrays
+    declare -A disapproved=()
+
+    # read from stdin
+    while IFS= read -r line; do
+        # skip blank lines
+        [[ -z "${line//[[:space:]]/}" ]] && continue
+
+        # split off the directory (everything before first comma)
+        dir="${line%%,*}"
+
+        # if we've already marked it disapproved, skip
+        [[ -n "${disapproved[$dir]:-}" ]] && continue
+
+        if approval_test "$dir" "$pattern"; then
+            # approved → output the full line
+            printf '%s\n' "$line"
+        else
+            # disapproved → cache it so we don’t re-test
+            disapproved[$dir]=1
+        fi
+    done
+}
+
+
+export find_pngs
 export aggregate_dir_files
 export transform_to_human_readable
 
 main () {
-   scrape_tree  \
+   find_pngs  \
+       | approval_filter "png" \
        | datamash -t , --sort --group=1  count 2 mean 2 sum 2 \
        | transform_to_human_readable "3,4" \
        | sort -hr -t, -k4 \
        | store_in_tmp
 
-   # scrape_tree \
-       # |  aggregate_dir_files \
-       # | transform_to_human_readable \
-       # | store_in_tmp
 
    move_to_perm
 }
