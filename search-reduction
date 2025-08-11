@@ -8,7 +8,7 @@
 #set -ex
 FSEP=$'\t'
 
-ROOT_DIR="$(readlink -f .)"
+ROOT_DIR="$(readlink -f ${1:-.})"
 OUTPUT_TEMP="/tmp/reduction_$(basename $ROOT_DIR).txt"
 OUTPUT_PERM="$ROOT_DIR/reduction_candidates.txt"
 
