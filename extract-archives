@@ -1,6 +1,6 @@
 #!/bin/bash
 
-ROOT_DIR="$(readlink -f $1)"
+ROOT_DIR="$(readlink -f ${1:-.})"
 LOG_FILE="/tmp/extraction_failures.log"
 TMP_LOG="/tmp/tmp_extract_error.log"
 
