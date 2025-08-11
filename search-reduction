@@ -5,15 +5,28 @@
 # registered as potential targets for either
 # the convert-pngs or reduce-jpgs scripts
 #
-#set -ex
+# set -ex
 FSEP=$'\t'
+FIND_IMAGES="find_pngs"
+FTYPE='png'
+
+
+while getopts "j" opt;do
+    case $opt in
+        j)
+            FIND_IMAGES="find_jpgs"
+            FTYPE=$'(jpg|jpeg)'
+            ;;
+    esac
+done
+
+shift ## TODO: This is just a temporal fix
 
 ROOT_DIR="$(readlink -f ${1:-.})"
 OUTPUT_TEMP="/tmp/reduction_$(basename $ROOT_DIR).txt"
 OUTPUT_PERM="$ROOT_DIR/reduction_candidates.txt"
 
 if [[ -f $OUTPUT_TEMP ]];then rm "$OUTPUT_TEMP";fi
-
 
 count_subdirs(){
     # NOTE: Keeping this as an example of the use of mindepth
@@ -176,8 +189,8 @@ export aggregate_dir_files
 export transform_to_human_readable
 
 main () {
-   find_pngs  \
-       | approval_filter "png" \
+   $FIND_IMAGES \
+       | approval_filter "$FTYPE" \
        | datamash --field-separator="$FSEP" --sort --group=1  count 2 mean 2 sum 2 \
        | transform_to_human_readable "3,4" \
        | sort -hr -t"$FSEP" -k4 \
