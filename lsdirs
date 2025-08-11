@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
-ROOT_DIR="."
+ROOT_DIR="${1:-.}"
 ABSOLUTE=true
 
-if [[ -n $1 ]];then
-    ROOT_DIR="$1"
-fi
+# if [[ -n $1 ]];then
+#     ROOT_DIR="$1"
+# fi
 
 if $ABSOLUTE;then
     ROOT_DIR="$(readlink -f $ROOT_DIR)"
