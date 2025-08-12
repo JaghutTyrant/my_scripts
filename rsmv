@@ -6,7 +6,9 @@ SRC="${1%/}"
 DST="$2"
 
 remove_empty_dirs (){
-    find -type d -empty -delete
+    local src_parent
+    src_parent="$(dirname "$SRC")"
+    find "$src_parent" -type d -empty -delete
 }
 
 printf "\nMoving %s into %s\n" "$SRC" "$DST"
