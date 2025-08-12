@@ -21,7 +21,7 @@ find $IDR \
     -regextype egrep \
     -path  "$PRUNE" -prune -o \
     -iregex "$PATTERN"  \
-    -type d \
+    \( -type d -o \( -type f -iregex '.*(\.zip|\.rar|\.7z)$' \) \) \
     | tee "$TMP_OUTPUT"
 
 [[ -f "$TMP_OUTPUT" ]] \
