@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+
+FILE="$1" # The path of a text file with only paths
+declare -a disk_usage
+
+[[ -z "$1" ]] && echo "Must provide the name of a file" && exit 2
+
+extract_du () {
+    while IFS= read -r path;do
+        du -sh "$path" | cut -f1
+    done < "$FILE"
+}
+
+parse_entries () {
+    # while IFS= read -r path;do
+    #     mapfile -t disk_usage < <(du -sh "$path")
+    #     # du -sh "$path"
+    # done < "$FILE"
+
+    mapfile -t disk_usage < <(\
+        sort -u < "$FILE" \
+        | xargs -d$'\n' -n1 du -sh "$1"  2> /dev/null\
+    )
+    
+}
+
+print_usage_per_entry () {
+    for entry in "${disk_usage[@]}";do
+        printf "%s\n" "$entry"
+    done
+}
+
+extract_du_only () {
+    cut -f1
+}
+
+compute_sum() {
+    # cat /tmp/kos.txt | numfmt --from=iec | datamash sum 1 | numfmt --to=iec
+    numfmt --from=iec | datamash sum 1 | numfmt --to=iec
+}
+
+main() {
+    # extract_du \
+    #     | compute_sum
+    parse_entries || echo "Error parsing entries in file"
+    # echo "main: disk_usage" "${disk_usage[@]}"
+    print_usage_per_entry
+    total=$(print_usage_per_entry | extract_du_only | compute_sum)
+    printf "====> Total: %s\n" "$total"
+}
+
+main
