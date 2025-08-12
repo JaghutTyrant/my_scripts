@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+# set -x
+
 FILE="$1" # The path of a text file with only paths
 declare -a disk_usage
 
@@ -19,7 +21,7 @@ parse_entries () {
 
     mapfile -t disk_usage < <(\
         sort -u < "$FILE" \
-        | xargs -d$'\n' -n1 du -sh "$1"  2> /dev/null\
+        | xargs -d$'\n'  du -sh "$1" \
     )
     
 }
