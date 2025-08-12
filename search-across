@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#
+
+PATTERN="$1"
+PRUNE="${2:-/home/koala/}"
+TIMMESTAMP="$(date --iso-8601=minutes)"
+TMP_OUTPUT="/tmp/sa_${TIMMESTAMP}.txt"
+OUTPUT="./sa_${TIMMESTAMP}.txt"
+EOUTPUT="./sa.txt"
+
+PRUNE="$(df --output=target "$PRUNE" | tail -1)"
+
+usage () {
+    printf "$0 <PATTERN> [EXCLUDE_PATH]\n"
+}
+
+if [[ -z "$PATTERN" ]]; then usage;exit 2;fi
+    
+
+find $IDR \
+    -regextype egrep \
+    -path  "$PRUNE" -prune -o \
+    -iregex "$PATTERN"  \
+    -type d \
+    | tee "$TMP_OUTPUT"
+
+[[ -f "$TMP_OUTPUT" ]] \
+    && cp "$TMP_OUTPUT" "$OUTPUT" \
+    && cp "$TMP_OUTPUT" "$EOUTPUT" \
+    && echo "Done! Output in $OUTPUT and $EOUTPUT"
