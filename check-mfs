@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+get_fs_status(){
+
+    df --human-readable --output=target,avail \
+        | grep -i -E '(ele|sev|omt|assa)'
+
+}
+
+# loop {
+#     trap 'tput cnorm; exit' INT
+#     tput civis
+# 
+#     while true;do
+#         clear
+#         echo ""
+#         sleep "0.5s"
+#     done
+# }
+
+main () {
+    get_fs_status
+}
+
+main

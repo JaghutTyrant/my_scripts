@@ -8,7 +8,8 @@ TMP_OUTPUT="/tmp/sa_${TIMMESTAMP}.txt"
 OUTPUT="./sa_${TIMMESTAMP}.txt"
 EOUTPUT="./sa.txt"
 
-PRUNE="$(df --output=target "$PRUNE" | tail -1)"
+# PRUNE="$(df --output=target "$PRUNE" | tail -1)"
+PRUNE="$(readlink -f "$PRUNE")"
 
 usage () {
     printf "$0 <PATTERN> [EXCLUDE_PATH]\n"
