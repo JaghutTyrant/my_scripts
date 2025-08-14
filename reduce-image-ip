@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+
+QUALITY="85"
+RECURSE=false
+
+rij_reduce_image(){
+    local f
+    local quality
+
+    f=${1}
+    quality=${2:-$QUALITY}
+
+    new_name="${f%.*}_c.jpg"
+    if convert "$f" \
+        -sampling-factor 4:2:0 \
+        -strip \
+        -quality "$quality" \
+        "$new_name";then
+
+        printf "+++> [SUCCESS] File: %s\n" "$f" 
+        rm "$f"
+    else
+        printf "---> [ERROR] File: %s\n" "$f" 
+    fi
+}
+
+export -f rij_reduce_image
+
+find_jpg_recompress_replace() {
+    local recurse
+    local no_recurse
+
+    recurse="${1:-false}"
+
+    no_recurse="-maxdepth 1"
+    if $recurse;then
+        no_recurse=
+    fi
+
+    # TODO: Right now I do not know how to pass the quality to the xargs bash
+    # function.
+    find . \
+        $no_recurse \
+        -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' \) \
+        -print0 \
+        | xargs -0 -P7 -n1 bash -c \
+    '
+    f="$1"
+    rij_reduce_image "$f"
+    ' _
+}
+
+rij_main(){
+    while getopts "r" opt;do
+        case $opt in
+            -r) RECURSE=true
+        esac
+    done
+
+    find_jpg_recompress_replace $RECURSE 
+}
+
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    rij_main "$@"
+fi
