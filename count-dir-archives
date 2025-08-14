@@ -17,7 +17,7 @@ $SOURCE |\
         dir="$(dirname "$(readlink -f "$f")")"
         echo $dir
     done |\
-        awk 'BEGIN {counter=0;dir=""}{if (dir != "" && dir != $0){print counter " " dir;counter=0}; dir=$0;counter=counter+1}' |\
+        awk 'BEGIN {counter=0;dir=""}{if (dir != "" && dir != $0){print counter " " dir;counter=0}; dir=$0;counter=counter+1} END {print counter " " dir}' |\
         sort -rn |\
         tee "$OUTPUT_TMP"
 
