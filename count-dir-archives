@@ -15,11 +15,13 @@ done
 $SOURCE |\
     while read -r f;do
         dir="$(dirname "$(readlink -f "$f")")"
-        echo $dir
+        [[ -n "$dir" ]] && echo "$dir"
     done |\
-        awk 'BEGIN {counter=0;dir=""}{if (dir != "" && dir != $0){print counter " " dir;counter=0}; dir=$0;counter=counter+1} END {print counter " " dir}' |\
-        sort -rn |\
-        tee "$OUTPUT_TMP"
+    datamash --whitespace \
+        groupby 1  \
+        count 1  \
+    | sort -rn -k 2 \
+    | tee "$OUTPUT_TMP"
 
 if [[ $? -eq 0 && -f "$OUTPUT_TMP" ]];then
     mv "$OUTPUT_TMP" "$OUTPUT_PERM" 
