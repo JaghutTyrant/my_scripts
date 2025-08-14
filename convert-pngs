@@ -20,6 +20,7 @@ p2j_convert_png_to_jpg (){
 
     input_dir="$1"
     quality="$2"
+    error_file='/tmp/convert.err'
 
     # Create output directory
     BASENAME=$(basename "$input_dir")
@@ -30,7 +31,12 @@ p2j_convert_png_to_jpg (){
     for FILE in "$input_dir"/*.png; do
         if [ -f "$FILE" ]; then
             FILENAME=$(basename "$FILE" .png)
-            convert "$FILE" -quality "$quality" "$OUTPUT_DIR/${FILENAME}.jpg"
+            convert "$FILE" -quality "$quality" "$OUTPUT_DIR/${FILENAME}.jpg" 2> /tmp/convert.err
+            if [[ $? -ne 0 ]];then
+                err=$(<"$error_file")
+                printf "Something went wrong:\n%s\n" "$err"
+                return 1
+            fi
         fi
     done
 }
