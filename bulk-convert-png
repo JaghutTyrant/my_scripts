@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+QUALITY="${1:-95}"
+source "$HOME/bin/convert-pngs"
+
+while read -r d;do
+    [[ ! -d "$d" ]] && echo "[ERROR] $d is not a directory" && exit 1 
+
+    echo "====> Transforming $d to jpg, with a quality of $QUALITY"
+
+    if p2j_convert_png_to_jpg "$d" "$QUALITY";then
+        rm -r "$d"
+    else
+        echo -e "[ERROR] Something went wrong, skipping dir:\n$d"
+    fi
+done
+
+
