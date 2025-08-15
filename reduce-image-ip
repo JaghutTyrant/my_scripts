@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# set -ex
 
 QUALITY="85"
 RECURSE=false
@@ -8,11 +9,25 @@ rij_reduce_image(){
     local quality
 
     f=${1}
-    quality=${2:-$QUALITY}
+    quality=${2:-85}
+    # new_ext="jpg"
+
+    ext="${f##*.}"
+    jpg_sampling='-sampling-factor 4:2:0'
+
+    case $ext in
+        png)jpg_sampling=;;
+        jpg | jpeg) ;;
+        *) echo "Image type not supported: $ext" >&2; return 1 ;;
+    esac
+    # quality=${2:-85}
+    # echo "=======> [DEBUG] Inside rij_reduce_image"
+    # echo "=======> [DEBUG] File: $f"
+    # echo "=======> [DEBUG] quality: $quality"
 
     new_name="${f%.*}_c.jpg"
     if convert "$f" \
-        -sampling-factor 4:2:0 \
+         $jpg_sampling \
         -strip \
         -quality "$quality" \
         "$new_name";then
@@ -42,7 +57,7 @@ find_jpg_recompress_replace() {
     find . \
         $no_recurse \
         -type f \
-        \( -iname '*.jpg' -o -iname '*.jpeg' \) \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) \
         -print0 \
         | xargs -0 -P7 -n1 bash -c \
     '
@@ -54,9 +69,10 @@ find_jpg_recompress_replace() {
 rij_main(){
     while getopts "r" opt;do
         case $opt in
-            -r) RECURSE=true
+            r) RECURSE=true ;;
         esac
     done
+    # echo "Recursion?: $RECURSE"
 
     find_jpg_recompress_replace $RECURSE 
 }
