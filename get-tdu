@@ -17,7 +17,7 @@ parse_entries () {
 
     mapfile -t disk_usage < <(\
         sort -u < "$FILE" \
-        | xargs -d$'\n'  du -sh "$1" \
+        | xargs -I '{}' -d$'\n'  du -sh '{}' \
     )
     
 }
