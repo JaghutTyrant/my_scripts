@@ -14,10 +14,6 @@ extract_du () {
 }
 
 parse_entries () {
-    # while IFS= read -r path;do
-    #     mapfile -t disk_usage < <(du -sh "$path")
-    #     # du -sh "$path"
-    # done < "$FILE"
 
     mapfile -t disk_usage < <(\
         sort -u < "$FILE" \
