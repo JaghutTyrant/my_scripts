@@ -45,6 +45,11 @@ print_usage_per_entry () {
     done
 }
 
+print_usage_per_entry_v2 () {
+    tdu_remove_nested \
+    | xargs -0 du -sh
+}
+
 extract_du_only () {
     cut -f1
 }
@@ -54,7 +59,7 @@ compute_sum() {
     #numfmt --from=iec | datamash sum 1 | numfmt --to=iec
 
     # Exact, safe, and simple (GNU coreutils)
-    LC_ALL=C xargs -d '\n' -r du -cb -- < "$FILE" \
+    xargs -0 du -cb  \
     | awk '/total$/ {print $1}' \
     | numfmt --to=iec
 }
@@ -64,9 +69,10 @@ main() {
     #     | compute_sum
     parse_entries || echo "Error parsing entries in file"
     # echo "main: disk_usage" "${disk_usage[@]}"
-    print_usage_per_entry
+    # print_usage_per_entry
+    print_usage_per_entry_v2
     #total="$(print_usage_per_entry | extract_du_only | compute_sum)"
-    total="$(compute_sum)"
+    total="$(tdu_remove_nested | compute_sum)"
     printf "====> Total: %s\n" "$total"
 }
 
