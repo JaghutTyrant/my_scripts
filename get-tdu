@@ -43,7 +43,7 @@ main() {
     parse_entries || echo "Error parsing entries in file"
     # echo "main: disk_usage" "${disk_usage[@]}"
     print_usage_per_entry
-    total=$(print_usage_per_entry | extract_du_only | compute_sum)
+    total="$(print_usage_per_entry | extract_du_only | compute_sum)"
     printf "====> Total: %s\n" "$total"
 }
 
