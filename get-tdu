@@ -7,6 +7,23 @@ declare -a disk_usage
 
 [[ -z "$1" ]] && echo "Must provide the name of a file" && exit 2
 
+tdu_remove_nested () {
+    # Canonicalize & unique
+    mapfile -t canon < <(while IFS= read -r p; do realpath -m -- "$p"; done < "$FILE" | sort -u)
+
+    # Drop paths that are subdirectories of already-kept parents
+    keep=()
+    for p in "${canon[@]}"; do
+    skip=
+    for k in "${keep[@]}"; do
+        [[ "$p" == "$k" || "$p" == "$k"/* ]] && { skip=1; break; }
+    done
+    [[ -z $skip ]] && keep+=("$p")
+    done
+    ## NOTE: Send null-terminated entries to stdout
+    printf '%s\0' "${keep[@]}" 
+}
+
 extract_du () {
     while IFS= read -r path;do
         du -sh "$path" | cut -f1
@@ -34,7 +51,12 @@ extract_du_only () {
 
 compute_sum() {
     # cat /tmp/kos.txt | numfmt --from=iec | datamash sum 1 | numfmt --to=iec
-    numfmt --from=iec | datamash sum 1 | numfmt --to=iec
+    #numfmt --from=iec | datamash sum 1 | numfmt --to=iec
+
+    # Exact, safe, and simple (GNU coreutils)
+    LC_ALL=C xargs -d '\n' -r du -cb -- < "$FILE" \
+    | awk '/total$/ {print $1}' \
+    | numfmt --to=iec
 }
 
 main() {
@@ -43,7 +65,8 @@ main() {
     parse_entries || echo "Error parsing entries in file"
     # echo "main: disk_usage" "${disk_usage[@]}"
     print_usage_per_entry
-    total="$(print_usage_per_entry | extract_du_only | compute_sum)"
+    #total="$(print_usage_per_entry | extract_du_only | compute_sum)"
+    total="$(compute_sum)"
     printf "====> Total: %s\n" "$total"
 }
 
