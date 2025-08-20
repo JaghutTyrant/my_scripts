@@ -5,10 +5,19 @@
 # Check for dependencies
 command -v convert >/dev/null 2>&1 || { echo >&2 "This script requires ImageMagick. Install it with: sudo apt install imagemagick"; exit 1; }
 
+DELETE_DIR=false
+
+p2j_usage() {
+  cat <<EOF
+Usage: $0 [-d] INPUT_DIR QUALITY
+  -d           Delete directory if conversion successful
+EOF
+}
 
 p2j_err() {
   printf 'ERROR: %s\n' "$*" >&2
 }
+
 
 # Convert PNG to JPEG
 p2j_convert_png_to_jpg (){
@@ -39,12 +48,24 @@ p2j_convert_png_to_jpg (){
             fi
         fi
     done
+    return 0
 }
 
 p2j_main(){
     set -euo pipefail ## Only set when executing the script itself and NOT when sourced    
     trap 'p2j_err "at ${BASH_SOURCE[0]}:${LINENO}: ${BASH_COMMAND}"' ERR
     # Input directory
+    OPTIND=1
+    while getopts ":d" opt; do
+    case "$opt" in
+        d) DELETE_DIR=true ;;
+        :) echo "Missing argument for -$OPTARG" >&2; usage; exit 2 ;;
+        \?) echo "Unknown option: -$OPTARG" >&2; usage; exit 2 ;;
+    esac
+    done
+
+    shift "$((OPTIND-1))"
+
     INPUT_DIR="$1"
     QUALITY="${2:-85}"  # Default to quality 85 if not specified
 
@@ -56,6 +77,11 @@ p2j_main(){
 
 
     p2j_convert_png_to_jpg "$INPUT_DIR" "$QUALITY"
+
+    if [[ $? -eq 0  && "$DELETE_DIR" ]];then
+        echo "Conversion successful removing $INPUT_DIR ..."
+        rm -r "$INPUT_DIR"
+    fi
 
     echo "Conversion complete. Compressed images are in: $OUTPUT_DIR"
 }

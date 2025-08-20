@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+
+OLD_ROOT_FS=""
+NEW_ROOT_FS=""
+NEW_ESP_FS=""  # EFI System partition
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+info() { echo -e "\n==> $*\n"; }
+
+backup_file() {
+  local fp="$1"
+  [[ -f "$fp" ]] && cp -a "$fp" "${fp}.bak.$(date +%Y%m%d%H%M%S)" || true
+}
+
+update_fstab_entry() {
+  # Ensures/updates a line for a given mountpoint using a UUID.
+  # Args: <new_uuid> <mountpoint> <fstype> <opts> <dump> <pass>
+  local uuid="$1" mnt="$2" fstype="$3" opts="$4" dump="$5" pass="$6"
+  local fstab="${NEW_ROOT_DIR}/etc/fstab"
+  backup_file "$fstab"
+  touch "$fstab"
+
+  # Escape slashes for sed
+  local esc_mnt
+  esc_mnt=$(printf '%s\n' "$mnt" | sed 's/[^^]/[&]/g; s/\^/\\^/g')
+
+  if grep -E "^[^#].*[[:space:]]${esc_mnt}[[:space:]]" "$fstab" >/dev/null; then
+    # Replace entire matching line (non-comment) for that mountpoint.
+    sed -i -E "s|^[^#].*[[:space:]]${esc_mnt}[[:space:]].*$|UUID=${uuid}\t${mnt}\t${fstype}\t${opts}\t${dump}\t${pass}|g" "$fstab"
+  else
+    echo -e "UUID=${uuid}\t${mnt}\t${fstype}\t${opts}\t${dump}\t${pass}" >> "$fstab"
+  fi
+}
+
+while getopts "o:n:e:" opt;do
+    case $opt in
+        o)OLD_ROOT_FS="$OPTARG";;
+        n)NEW_ROOT_FS="$OPTARG";;
+        e)NEW_ESP_FS="$OPTARG";;
+        *) die "Option now supported";;
+    esac
+done
+
+OLD_ROOT_DIR="/mnt/oldroot"
+NEW_ROOT_DIR="/mnt/newroot"
+NEW_ESP_MNT="${NEW_ROOT_DIR}/boot/efi"
+
+sudo mkdir "$OLD_ROOT_DIR"
+sudo mkdir "$NEW_ROOT_DIR"
+
+
+# Scenario = Live CD, mount all the partition where pertinent
+sudo mount -o ro "$OLD_ROOT_FS" "$OLD_ROOT_DIR" ## Mount old root in read-only mode
+sudo mount  "$NEW_ROOT_FS" "$NEW_ROOT_DIR"
+
+# Create the mount point for EFI System Partition
+sudo mkdir -p "$NEW_ESP_MNT"
+
+# Copy the files in old root to new root while avoiding the accidental overwrite of 
+# the files in $NEW_ESP_FS, which we assume already contain the EFI bootloader for
+# Windows.
+sudo rsync -aHAX --numeric-ids --info=progress2 \
+  --exclude={"/dev/*","/proc/*","/sys/*","/run/*","/tmp/*","/mnt/*","/media/*","/lost+found","/boot/efi/*"} \
+  "${OLD_ROOT_DIR}/" "$NEW_ROOT_DIR" 
+
+
+## Prepare to CHROOT into the new root
+# Mount LiveOS necessary pseudo-filesystems
+mount --bind /dev  "${NEW_ROOT_DIR}/dev"
+mount --bind /proc "${NEW_ROOT_DIR}/proc"
+mount --bind /sys  "${NEW_ROOT_DIR}/sys"
+mount --bind /run  "${NEW_ROOT_DIR}/run"
+# Mount the ESP partition
+mount -o "rw" "$NEW_ESP_FS" "$NEW_ESP_MNT"
+
+
+## NOTE: Update Fstab entries, manually, here before proceding wit the next steps
+
+# Make sure we are in UEFI mode (efivars present)
+if [[ ! -d /sys/firmware/efi/efivars ]]; then
+  die "System not booted in UEFI mode (no /sys/firmware/efi/efivars). Boot the live USB in UEFI."
+fi
+
+# Gather new UUIDs & types
+NEW_ROOT_UUID="$(blkid -s UUID -o value "$NEW_ROOT_FS")"
+NEW_ROOT_TYPE="$(blkid -s TYPE -o value "$NEW_ROOT_FS")"
+NEW_ESP_UUID="$(blkid -s UUID -o value "$NEW_ESP_FS")"
+
+info "Updating fstab in the new root"
+# Root entry
+update_fstab_entry "$NEW_ROOT_UUID" "/" "$NEW_ROOT_TYPE" "defaults" "0" "1"
+# ESP entry (Windows expects umask=0077 for security)
+update_fstab_entry "$NEW_ESP_UUID" "/boot/efi" "vfat" "umask=0077" "0" "1"
+# Optional swap
+
+# Chroot & install GRUB into SSD's ESP (won't overwrite Microsoft/)
+info "Entering chroot and installing GRUB"
+chroot "$NEW_ROOT_DIR" /bin/bash -uec '
+  set -Eeuo pipefail
+  if [[ ! -d /sys/firmware/efi/efivars ]]; then
+    mount -t efivarfs efivarfs /sys/firmware/efi/efivars || true
+  fi
+
+  # Install GRUB for UEFI x86_64; adjust bootloader-id if you prefer distro name
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=GRUB
+
+  # Generate grub.cfg (prefer update-grub if available)
+  if command -v update-grub &>/dev/null; then
+    update-grub
+  else
+    grub-mkconfig -o /boot/grub/grub.cfg
+  fi
+
+'
+
+info "GRUB installed. Verifying ESP contents:"
+ls -R "$NEW_ESP_MNT/EFI" || true
+
+# Cleanup mounts
+info "Cleaning up mounts"
+umount -R "${NEW_ROOT_DIR}/run"  || true
+umount -R "${NEW_ROOT_DIR}/dev"  || true
+umount -R "${NEW_ROOT_DIR}/proc" || true
+umount -R "${NEW_ROOT_DIR}/sys"  || true
+umount    "$NEW_ESP_MNT"         || true
+umount    "$OLD_ROOT_DIR"        || true
+umount    "$NEW_ROOT_DIR"        || true
