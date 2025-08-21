@@ -125,3 +125,12 @@ umount -R "${NEW_ROOT_DIR}/sys"  || true
 umount    "$NEW_ESP_MNT"         || true
 umount    "$OLD_ROOT_DIR"        || true
 umount    "$NEW_ROOT_DIR"        || true
+
+
+###### Repair GRUB
+apt-get update
+apt-get install -y grub-efi-amd64 shim-signed os-prober
+sed -i 's/^GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=GRUB --recheck
+update-grub
